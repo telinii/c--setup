@@ -1,0 +1,12 @@
+.env
+.env.local
+!.env.example
+*.pem
+*.key
+*.log
+logs/
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+bin/
+obj/
