@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using RestaurantApi.Models;
 
-using Npgsql.EntityFrameworkCore.PostgreSQL;
 var builder = WebApplication.CreateBuilder(args);
 
 
@@ -20,28 +20,43 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+app.MapGet("/dishes", async (RestaurantContext db) =>
+    await db.Dishes.AsNoTracking().ToListAsync());
 
-app.MapGet("/weatherforecast", () =>
+app.MapGet("/dishes/{id:int}", async (int id, RestaurantContext db) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    var dish = await db.Dishes.FindAsync(id);
+    return dish is null ? Results.NotFound() : Results.Ok(dish);
+});
+
+app.MapPost("/dishes", async (Dish dish, RestaurantContext db) =>
+{
+    dish.Id = 0; // ignora um Id eventualmente enviado no JSON
+    db.Dishes.Add(dish);
+    await db.SaveChangesAsync();
+    return Results.Created($"/dishes/{dish.Id}", dish);
+});
+
+app.MapPut("/dishes/{id:int}", async (int id, Dish input, RestaurantContext db) =>
+{
+    var dish = await db.Dishes.FindAsync(id);
+    if (dish is null) return Results.NotFound();
+
+    dish.Name = input.Name;
+    dish.Price = input.Price;
+    dish.Category = input.Category;
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
+
+app.MapDelete("/dishes/{id:int}", async (int id, RestaurantContext db) =>
+{
+    var dish = await db.Dishes.FindAsync(id);
+    if (dish is null) return Results.NotFound();
+
+    db.Dishes.Remove(dish);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
